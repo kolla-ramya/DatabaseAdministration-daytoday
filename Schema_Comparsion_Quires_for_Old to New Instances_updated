@@ -1,8 +1,10 @@
+-- Only In Ahsa Production Tables (NotExists in v870x)
+
 SELECT DISTINCT
     product.name,
     CurentProduction.name
-FROM Ahas.sys.tables product
-    FULL JOIN Ahap.sys.tables CurentProduction
+FROM Ahap.sys.tables product
+    FULL JOIN Ahsa.sys.tables CurentProduction
         ON RTRIM(LTRIM(product.name)) = RTRIM(LTRIM(CurentProduction.name))
 WHERE product.name IS NULL  
   AND CurentProduction.name NOT LIKE '%[_]BKP[_]%'
@@ -28,7 +30,60 @@ WHERE product.name IS NULL
 	  AND CurentProduction.name NOT LIKE '%tableau%'
 	  AND CurentProduction.name NOT LIKE 'tmp%'
 	 AND CurentProduction.name NOT IN (
-	 SELECT  DISTINCT T.name AS TABLE_NAME FROM Ahap.sys.tables t INNER JOIN Ahap.sys.columns c ON c.object_id = t.object_id WHERE 
+	 SELECT  DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.columns c ON c.object_id = t.object_id WHERE 
+ c.name='ID'
+ INTERSECT
+ SELECT DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
+ c.name='SNO'
+ INTERSECT
+  SELECT DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
+ c.name='RNO'
+
+  INTERSECT
+  SELECT DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
+ c.name='Question'
+
+ UNION 
+ 
+ 	SELECT  DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.columns c ON c.object_id = t.object_id WHERE 
+ c.name='ROW_ID'
+ INTERSECT
+ SELECT DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
+ c.name='S_No'
+ INTERSECT
+  SELECT DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
+ c.name='Questions'
+
+  INTERSECT
+  SELECT DISTINCT T.name AS TABLE_NAME FROM Ahsa.sys.tables t INNER JOIN Ahsa.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
+ c.name='Options'
+  EXCEPT 
+
+ SELECT DISTINCT NAME FROM Ahsa.sys.tables WHERE NAME IN ('SCPT_LOAD_SOURCE_SCRIPT','SCPT_SCRIPT_LOADING')
+)
+ORDER BY CurentProduction.name;
+
+
+
+--Only in Product Version Tables (New Tables in v870x)
+
+SELECT DISTINCT
+    product.name,
+    CurentProduction.name
+FROM Ahap.sys.tables product
+    FULL JOIN Ahsa.sys.tables CurentProduction
+        ON RTRIM(LTRIM(product.name)) = RTRIM(LTRIM(CurentProduction.name))
+WHERE CurentProduction.name IS NULL
+  AND product.name NOT LIKE '%[_]BKP[_]%'
+  AND product.name NOT LIKE '%[_]BKP%'
+  AND product.name NOT LIKE '%BKP[_]%'
+  AND product.name NOT LIKE '%[_]TEMP[_]%'
+  AND product.name NOT LIKE '%[_]TEMP%'
+      AND product.name NOT LIKE '%TEMP[_]%'
+	  	  AND product.name NOT LIKE '%tableau%'
+	  AND product.name NOT LIKE 'tmp%'
+	  AND product.name NOT IN (
+	   	SELECT  DISTINCT T.name AS TABLE_NAME FROM Ahap.sys.tables t INNER JOIN Ahap.sys.columns c ON c.object_id = t.object_id WHERE 
  c.name='ID'
  INTERSECT
  SELECT DISTINCT T.name AS TABLE_NAME FROM Ahap.sys.tables t INNER JOIN Ahap.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
@@ -55,8 +110,145 @@ WHERE product.name IS NULL
   INTERSECT
   SELECT DISTINCT T.name AS TABLE_NAME FROM Ahap.sys.tables t INNER JOIN Ahap.sys.COLUMNS c ON c.object_id = t.object_id WHERE 
  c.name='Options'
-  EXCEPT 
+
+ EXCEPT 
 
  SELECT DISTINCT NAME FROM Ahap.sys.tables WHERE NAME IN ('SCPT_LOAD_SOURCE_SCRIPT','SCPT_SCRIPT_LOADING')
-)
+	  )
+   --   AND product.name NOT LIKE '%1%'
+   --   AND product.name NOT LIKE '%2%'
+  --AND product.name NOT LIKE '%3%'
+   --   AND product.name NOT LIKE '%4%'
+  --AND product.name NOT LIKE '%5%'
+   --   AND product.name NOT LIKE '%6%'
+  --AND product.name NOT LIKE '%7%'
+   --   AND product.name NOT LIKE '%8%'
+  --AND product.name NOT LIKE '%9%'
+   --   AND product.name NOT LIKE '%0%'
+ORDER BY product.name;
+
+
+
+
+--Avilable in Both DHMP&PRODUCT 
+
+SELECT  product.name
+INTO #CommonTable
+FROM Ahap.sys.tables product
+    INNER JOIN Ahsa.sys.tables CurentProduction
+        ON product.name = CurentProduction.name
 ORDER BY CurentProduction.name;
+
+SELECT * FROM #CommonTable
+
+
+
+-- Only in V870 Columns
+
+;WITH cte_columns
+AS
+(
+SELECT Product.*
+FROM
+(
+    SELECT product.name AS TableName,
+           c.name AS Column_Name
+    FROM Ahap.sys.tables product
+        INNER JOIN Ahap.sys.columns c
+            ON product.object_id = c.object_id
+        INNER JOIN #CommonTable temp
+            ON product.name = temp.name
+) Product
+    FULL JOIN
+    (
+        SELECT product.name AS TableName,
+               c.name AS Column_Name
+        FROM Ahsa.sys.tables product
+            INNER JOIN Ahsa.sys.columns c
+                ON product.object_id = c.object_id
+            INNER JOIN #CommonTable temp
+                ON product.name = temp.name
+    ) CurentProduction
+        ON Product.TableName = CurentProduction.TableName
+           AND Product.Column_Name = CurentProduction.Column_Name
+WHERE CurentProduction.Column_Name IS NULL
+
+)
+SELECT T1.TableName,T1.Column_Name,T2.DATA_TYPE,T2.CHARACTER_MAXIMUM_LENGTH,T2.COLUMN_DEFAULT FROM cte_columns T1 
+INNER JOIN Ahap.INFORMATION_SCHEMA.COLUMNS T2 ON T1.TableName=T2.TABLE_NAME AND T1.Column_Name=T2.COLUMN_NAME
+ORDER BY T1.TableName
+
+
+--Only in DHMP Columns
+
+;WITH cte_columns1
+AS
+(
+SELECT Alhoa.*
+FROM
+(
+    SELECT product.name AS TableName,
+           c.name AS Column_Name
+    FROM Ahap.sys.tables product
+        INNER JOIN Ahap.sys.columns c
+            ON product.object_id = c.object_id
+        INNER JOIN #CommonTable temp
+            ON product.name = temp.name
+) Product
+    FULL JOIN
+    (
+        SELECT product.name AS TableName,
+               c.name AS Column_Name
+        FROM Ahsa.sys.tables product
+            INNER JOIN Ahsa.sys.columns c
+                ON product.object_id = c.object_id
+            INNER JOIN #CommonTable temp
+                ON product.name = temp.name
+    ) Alhoa
+        ON Product.TableName = Alhoa.TableName
+           AND Product.Column_Name = Alhoa.Column_Name
+WHERE Product.Column_Name IS NULL
+)
+SELECT T1.TableName,T1.Column_Name,T2.DATA_TYPE,T2.CHARACTER_MAXIMUM_LENGTH,T2.COLUMN_DEFAULT FROM cte_columns1 T1 
+INNER JOIN Ahsa.INFORMATION_SCHEMA.COLUMNS T2 ON T1.TableName=T2.TABLE_NAME AND T1.Column_Name=T2.COLUMN_NAME
+ORDER BY T1.TableName
+
+
+
+--Diff both DHMP&Product DataType
+
+;WITH cte_columns2
+AS
+(
+SELECT Alhoa.*
+FROM
+(
+    SELECT product.name AS TableName,
+           c.name AS Column_Name
+    FROM Ahap.sys.tables product
+        INNER JOIN Ahap.sys.columns c
+            ON product.object_id = c.object_id
+        INNER JOIN #CommonTable temp
+            ON product.name = temp.name
+) Product
+    INNER JOIN
+    (
+        SELECT product.name AS TableName,
+               c.name AS Column_Name
+        FROM Ahsa.sys.tables product
+            INNER JOIN Ahsa.sys.columns c
+                ON product.object_id = c.object_id
+            INNER JOIN #CommonTable temp
+                ON product.name = temp.name
+    ) Alhoa
+        ON Product.TableName = Alhoa.TableName
+           AND Product.Column_Name = Alhoa.Column_Name
+)
+SELECT T1.TableName,T1.Column_Name,T2.DATA_TYPE 'OLD_DATE_TYPE',T3.DATA_TYPE 'NEW_DATE_TYPE',T2.CHARACTER_MAXIMUM_LENGTH 'OLD_SIZE',T3.CHARACTER_MAXIMUM_LENGTH 'NEW_SIZE',T2.COLUMN_DEFAULT 'OLD_DEFAULT_VALUE'
+,T3.COLUMN_DEFAULT 'NEW_DEFAULT_VALUE',
+T2.IS_NULLABLE 'OLD_IS_NULLABLE',T3.IS_NULLABLE 'NEW_IS_NULLABLE'
+ FROM cte_columns2 T1 
+INNER JOIN Ahsa.INFORMATION_SCHEMA.COLUMNS T2 ON T1.TableName=T2.TABLE_NAME AND T1.Column_Name=T2.COLUMN_NAME
+INNER JOIN Ahap.INFORMATION_SCHEMA.COLUMNS T3 ON T1.TableName=T3.TABLE_NAME AND T1.Column_Name=T3.COLUMN_NAME
+WHERE (T2.DATA_TYPE<>T3.DATA_TYPE OR T2.CHARACTER_MAXIMUM_LENGTH<>T3.CHARACTER_MAXIMUM_LENGTH OR T2.IS_NULLABLE<>T3.IS_NULLABLE)
+ORDER BY T1.TableName
